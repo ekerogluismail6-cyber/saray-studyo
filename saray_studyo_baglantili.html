@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Saray Fotoğraf Stüdyosu</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#101010;--panel:#1b1b1b;--gold:#d6b15e;--muted:#aaa;--line:#333}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f5f1e8;font:15px Arial,sans-serif}
+header{padding:20px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:21px;margin:0;color:var(--gold)}h2{font-size:18px;margin:0 0 14px}
+main{max-width:1100px;margin:auto;padding:18px 14px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:16px;margin-bottom:16px}
+input,select,button,textarea{font:inherit;border-radius:8px;padding:11px;border:1px solid #444;background:#111;color:#fff;width:100%}
+button{background:var(--gold);color:#17130a;border:0;font-weight:bold;cursor:pointer}button.secondary{background:#333;color:#fff}button.danger{background:#713838;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.stat{background:#211e17;border:1px solid #5b4a28;border-radius:10px;padding:13px}.stat small{color:var(--muted)}.stat strong{display:block;color:var(--gold);font-size:22px;margin-top:6px}
+label{display:block;color:#c8c0af;font-size:13px;margin:8px 0 5px}.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--gold)}
+.tablewrap{overflow:auto}.muted{color:var(--muted)}.hidden{display:none!important}.actions{display:flex;gap:6px;flex-wrap:wrap}.actions button{width:auto;padding:8px 10px}.pill{font-size:12px;color:var(--gold)}
+#notice{margin:10px 0;color:var(--gold);min-height:18px}
+@media(max-width:600px){header{align-items:flex-start}main{padding:12px 9px}.panel{padding:12px}}
+</style></head>
+<body>
+<header><h1>✦ SARAY FOTOĞRAF STÜDYOSU</h1><div id="userbar" class="hidden"><span id="useremail" class="muted"></span> <button class="secondary" style="width:auto;margin-left:8px" id="logout">Çıkış</button></div></header>
+<main>
+<div id="login" class="panel" style="max-width:430px;margin:35px auto">
+<h2>Personel Girişi</h2><label>E-posta</label><input id="email" type="email" autocomplete="username" placeholder="E-posta adresiniz">
+<label>Şifre</label><input id="password" type="password" autocomplete="current-password" placeholder="Şifreniz">
+<div style="margin-top:14px"><button id="loginBtn">Giriş Yap</button></div><div id="loginMsg" class="muted" style="margin-top:10px"></div>
+</div>
+<div id="app" class="hidden">
+<div class="stats">
+<div class="stat"><small>Toplam müşteri</small><strong id="totalCustomers">0</strong></div>
+<div class="stat"><small>Toplam paket tutarı</small><strong id="totalFees">0 ₺</strong></div>
+<div class="stat"><small>Toplam tahsilat</small><strong id="totalPaid">0 ₺</strong></div>
+<div class="stat"><small>Kalan alacak</small><strong id="totalDebt">0 ₺</strong></div>
+</div>
+<section class="panel"><h2 id="formTitle">Yeni Müşteri Kaydı</h2>
+<input type="hidden" id="customerId">
+<div class="grid">
+<div><label>Ad soyad *</label><input id="full_name" placeholder="Müşteri adı soyadı"></div>
+<div><label>Telefon</label><input id="phone" placeholder="05xx xxx xx xx"></div>
+<div><label>Çekim tarihi</label><input id="shoot_date" type="date"></div>
+<div><label>Çekim türü</label><select id="shoot_type"><option value="">Seçiniz</option><option>Düğün</option><option>Nişan</option><option>Sünnet</option><option>Gelin / Damat</option><option>Dış çekim</option><option>Diğer</option></select></div>
+<div><label>Paket ücreti (₺)</label><input id="package_fee" type="number" min="0" step="0.01" value="0"></div>
+<div><label>Not</label><input id="notes" placeholder="Ek bilgi"></div>
+</div><div class="row" style="margin-top:13px"><button id="saveCustomer">Müşteriyi Kaydet</button><button class="secondary" id="cancelEdit">Temizle</button></div><div id="notice"></div>
+</section>
+<section class="panel"><h2>Müşteri Listesi ve Ödeme Takibi</h2>
+<div class="row" style="margin-bottom:12px"><input id="search" placeholder="İsim veya telefon ara"><button class="secondary" id="refresh" style="max-width:120px">Yenile</button></div>
+<div class="tablewrap"><table><thead><tr><th>Müşteri</th><th>Çekim</th><th>Paket</th><th>Ödenen</th><th>Kalan</th><th>Baskı</th><th>Teslim</th><th>İşlemler</th></tr></thead><tbody id="customerRows"><tr><td colspan="8" class="muted">Kayıt bulunmuyor.</td></tr></tbody></table></div>
+</section>
+<section class="panel"><h2>Ödeme Ekle</h2><div class="grid"><div><label>Müşteri</label><select id="paymentCustomer"><option value="">Müşteri seçin</option></select></div><div><label>Ödeme tutarı (₺)</label><input id="paymentAmount" type="number" min="0.01" step="0.01" placeholder="0"></div><div><label>Ödeme tarihi</label><input id="paymentDate" type="date"></div><div><label>Açıklama</label><input id="paymentNote" placeholder="Nakit, havale vb."></div></div><div style="margin-top:12px"><button id="addPayment">Ödemeyi Kaydet</button></div></section>
+<section class="panel"><h2>Ödeme Geçmişi</h2><div class="tablewrap"><table><thead><tr><th>Tarih</th><th>Müşteri</th><th>Tutar</th><th>Açıklama</th></tr></thead><tbody id="paymentRows"><tr><td colspan="4" class="muted">Ödeme yok.</td></tr></tbody></table></div></section>
+</div></main>
+<script>
+const SUPABASE_URL = "https://eigedeubqqisywjkzdlj.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_kmrpwQwhcJbASN0E9ftdng_8rY0lrKH";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+let customers=[], payments=[];
+const $=id=>document.getElementById(id), money=n=>(Number(n)||0).toLocaleString('tr-TR',{style:'currency',currency:'TRY'});
+function msg(t){$('notice').textContent=t}
+function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function showSession(session){const yes=!!session;$('login').classList.toggle('hidden',yes);$('app').classList.toggle('hidden',!yes);$('userbar').classList.toggle('hidden',!yes);if(yes){$('useremail').textContent=session.user.email||'Personel';await loadData()}}
+$('loginBtn').onclick=async()=>{ $('loginMsg').textContent='Giriş yapılıyor...';const {data,error}=await db.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});$('loginMsg').textContent=error?error.message:'Giriş başarılı.';if(data.session)await showSession(data.session)};
+$('logout').onclick=async()=>{await db.auth.signOut();await showSession(null)};
+db.auth.onAuthStateChange((_event,session)=>{showSession(session)});
+async function loadData(){
+ const c=await db.from('customers').select('*').order('shoot_date',{ascending:false});
+ if(c.error){msg('Müşteriler yüklenemedi: '+c.error.message);return}
+ const p=await db.from('payments').select('*').order('payment_date',{ascending:false});
+ if(p.error){msg('Ödemeler yüklenemedi: '+p.error.message);return}
+ customers=c.data||[];payments=p.data||[];render();
+}
+function paid(id){return payments.filter(p=>p.customer_id===id).reduce((s,p)=>s+Number(p.amount),0)}
+function render(){
+ const totalFee=customers.reduce((s,c)=>s+Number(c.package_fee||0),0),totalPaid=payments.reduce((s,p)=>s+Number(p.amount||0),0);
+ $('totalCustomers').textContent=customers.length;$('totalFees').textContent=money(totalFee);$('totalPaid').textContent=money(totalPaid);$('totalDebt').textContent=money(totalFee-totalPaid);
+ const q=$('search').value.toLocaleLowerCase('tr-TR');
+ const list=customers.filter(c=>(c.full_name+' '+(c.phone||'')).toLocaleLowerCase('tr-TR').includes(q));
+ $('customerRows').innerHTML=list.length?list.map(c=>{const p=paid(c.id),debt=Number(c.package_fee||0)-p;return `<tr><td><b>${escapeHtml(c.full_name)}</b><br><span class="muted">${escapeHtml(c.phone||'')}</span></td><td>${escapeHtml(c.shoot_date||'')}<br>${escapeHtml(c.shoot_type||'')}</td><td>${money(c.package_fee)}</td><td>${money(p)}</td><td>${money(debt)}</td><td><input type="checkbox" ${c.print_returned?'checked':''} onchange="toggleFlag('${c.id}','print_returned',this.checked)" aria-label="Baskı geldi" style="width:auto"></td><td><input type="checkbox" ${c.delivered?'checked':''} onchange="toggleFlag('${c.id}','delivered',this.checked)" aria-label="Teslim edildi" style="width:auto"></td><td><div class="actions"><button class="secondary" onclick="editCustomer('${c.id}')">Düzenle</button><button class="danger" onclick="deleteCustomer('${c.id}')">Sil</button></div></td></tr>`}).join(''):'<tr><td colspan="8" class="muted">Kayıt bulunamadı.</td></tr>';
+ $('paymentCustomer').innerHTML='<option value="">Müşteri seçin</option>'+customers.map(c=>`<option value="${c.id}">${escapeHtml(c.full_name)}</option>`).join('');
+ $('paymentRows').innerHTML=payments.length?payments.map(p=>{const c=customers.find(x=>x.id===p.customer_id);return `<tr><td>${escapeHtml(p.payment_date||'')}</td><td>${escapeHtml(c?.full_name||'Silinmiş kayıt')}</td><td>${money(p.amount)}</td><td>${escapeHtml(p.note||'')}</td></tr>`}).join(''):'<tr><td colspan="4" class="muted">Ödeme yok.</td></tr>';
+}
+$('saveCustomer').onclick=async()=>{const id=$('customerId').value;const payload={full_name:$('full_name').value.trim(),phone:$('phone').value.trim(),shoot_date:$('shoot_date').value||null,shoot_type:$('shoot_type').value,package_fee:Number($('package_fee').value||0),notes:$('notes').value};if(!payload.full_name){msg('Ad soyad zorunludur.');return}const r=id?await db.from('customers').update(payload).eq('id',id):await db.from('customers').insert(payload);if(r.error){msg('Kaydedilemedi: '+r.error.message);return}resetForm();msg('Müşteri kaydedildi.');await loadData()};
+function resetForm(){$('customerId').value='';['full_name','phone','shoot_date','notes'].forEach(x=>$(x).value='');$('shoot_type').value='';$('package_fee').value='0';$('formTitle').textContent='Yeni Müşteri Kaydı'}
+$('cancelEdit').onclick=resetForm;
+window.editCustomer=id=>{const c=customers.find(x=>x.id===id);if(!c)return;$('customerId').value=c.id;$('full_name').value=c.full_name;$('phone').value=c.phone||'';$('shoot_date').value=c.shoot_date||'';$('shoot_type').value=c.shoot_type||'';$('package_fee').value=c.package_fee||0;$('notes').value=c.notes||'';$('formTitle').textContent='Müşteriyi Düzenle';window.scrollTo({top:0,behavior:'smooth'})};
+window.deleteCustomer=async id=>{if(!confirm('Bu müşteri ve ödeme kayıtları silinsin mi?'))return;const r=await db.from('customers').delete().eq('id',id);if(r.error){alert(r.error.message);return}await loadData()};
+window.toggleFlag=async(id,field,value)=>{const r=await db.from('customers').update({[field]:value}).eq('id',id);if(r.error){alert(r.error.message);await loadData()}};
+$('addPayment').onclick=async()=>{const customer_id=$('paymentCustomer').value,amount=Number($('paymentAmount').value);if(!customer_id||!amount||amount<=0){alert('Müşteri ve geçerli ödeme tutarı seçin.');return}const r=await db.from('payments').insert({customer_id,amount,payment_date:$('paymentDate').value||null,note:$('paymentNote').value});if(r.error){alert('Ödeme kaydedilemedi: '+r.error.message);return}$('paymentAmount').value='';$('paymentNote').value='';await loadData();alert('Ödeme kaydedildi.')};
+$('search').oninput=render;$('refresh').onclick=loadData;
+$('paymentDate').value=new Date().toISOString().slice(0,10);
+db.auth.getSession().then(({data})=>showSession(data.session));
+</script></body></html>
